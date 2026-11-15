@@ -11,9 +11,11 @@
 
 #pragma once
 
-#include <chrono>
 #include <cstdint>
+#ifndef MU2000_NO_THREADS
+#include <chrono>
 #include <thread>
+#endif
 
 // windows.h is needed for the performance counter below, and the sources that
 // use it all pulled it in anyway before the port, so nothing new is leaking in.
@@ -50,7 +52,7 @@ inline void cpu_pause() noexcept
 	_mm_pause();
 #elif defined(__aarch64__) || defined(__arm__)
 	__asm__ __volatile__("yield" ::: "memory");
-#else
+#elif !defined(MU2000_NO_THREADS)
 	std::this_thread::yield();
 #endif
 }
@@ -108,6 +110,8 @@ inline std::uint64_t perf_ticks() noexcept
 	LARGE_INTEGER t;
 	QueryPerformanceCounter(&t);
 	return std::uint64_t(t.QuadPart);
+#elif defined(MU2000_NO_THREADS)
+	return 0;   // 時計のない環境(Pi68K): 計測しない
 #else
 	// CLOCK_MONOTONIC via steady_clock, which is what a stopwatch wants: it
 	// keeps counting across a sleep and is not moved by the clock being set
@@ -121,6 +125,8 @@ inline std::uint64_t perf_freq() noexcept
 	LARGE_INTEGER f;
 	QueryPerformanceFrequency(&f);
 	return std::uint64_t(f.QuadPart);
+#elif defined(MU2000_NO_THREADS)
+	return 1;
 #else
 	// steady_clock counts its own periods, so the frequency is the reciprocal
 	// of one period in seconds. libc++ makes it nanoseconds (1e9)
@@ -136,7 +142,11 @@ inline std::uint64_t perf_freq() noexcept
 // timeBeginPeriod() has not been asked for.
 inline void sleep_ms(int ms) noexcept
 {
+#ifdef MU2000_NO_THREADS
+	(void)ms;
+#else
 	std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+#endif
 }
 
 } // namespace smu2000

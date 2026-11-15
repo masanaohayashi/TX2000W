@@ -13,7 +13,9 @@
 #include <cstring>
 #include <deque>
 #include <memory>
+#ifndef MU2000_NO_THREADS
 #include <mutex>
+#endif
 #include <string>
 #include <vector>
 
@@ -36,11 +38,13 @@ inline std::atomic<const fx_tables *> &rom_tables()
 	return p;
 }
 
+#ifndef MU2000_NO_THREADS
 inline std::mutex &rom_tables_mutex()
 {
 	static std::mutex m;
 	return m;
 }
+#endif
 
 inline const fx_tables &tables()
 {
@@ -53,7 +57,9 @@ inline const fx_tables &tables()
 
 inline bool set_fx_type_rom(const std::vector<u8> &rom)
 {
+#ifndef MU2000_NO_THREADS
 	std::lock_guard<std::mutex> lock(detail::rom_tables_mutex());
+#endif
 	if (detail::rom_tables().load(std::memory_order_acquire))
 		return true;
 	using namespace rom_position;
