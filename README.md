@@ -68,6 +68,6 @@ Many thanks to [tarboh](https://github.com/tarboh), the author of [S-MU2000](htt
 
 TX2000W is free software under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
 
-Parts taken from S-MU2000 and MAME keep their BSD 3-Clause notices. JUCE is a submodule under AGPLv3 or the JUCE commercial licence. See [NOTICE.txt](NOTICE.txt).
+Parts taken from MAME keep their BSD 3-Clause notice. JUCE is a submodule under AGPLv3 or the JUCE commercial licence. See [NOTICE.txt](NOTICE.txt).
 
 Yamaha, MU2000 and XG are trademarks of Yamaha Corporation. This project is not affiliated with, endorsed by, or supported by Yamaha.

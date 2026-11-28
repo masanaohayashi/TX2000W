@@ -40,7 +40,6 @@ struct param
 	::xg::rom_text field() const { return rom_at::LABELS_FX[label]; }
 };
 struct type_table { int type; const param *params; int count; };
-struct type_row { u8 msb, lsb; const param *params; int count; };
 enum table_id { table_reverb, table_chorus, table_variation, table_insertion };
 
 inline constexpr value_text reverb_time = rom_values(rom_at::FX_REVERB_TIME);
@@ -484,52 +483,96 @@ inline constexpr param VAR_D_SCRATCH[] = {
 	{ 11, 3, 0, 52, false, frequency },
 };
 
-inline constexpr type_row REV_TYPES[] = {
-	{ 0x00, 0x00, NO_PARAMS, 0 }, { 0x01, 0x00, REV_HALL, 10 }, { 0x01, 0x01, REV_HALL, 10 }, { 0x01, 0x06, REV_HALL, 10 },
-	{ 0x01, 0x07, REV_HALL, 10 }, { 0x02, 0x00, REV_HALL, 10 }, { 0x02, 0x01, REV_HALL, 10 }, { 0x02, 0x02, REV_HALL, 10 },
-	{ 0x02, 0x05, REV_HALL, 10 }, { 0x02, 0x06, REV_HALL, 10 }, { 0x02, 0x07, REV_HALL, 10 }, { 0x03, 0x00, REV_HALL, 10 },
-	{ 0x03, 0x01, REV_HALL, 10 }, { 0x04, 0x00, REV_HALL, 10 }, { 0x04, 0x07, REV_HALL, 10 }, { 0x10, 0x00, REV_WHITE_ROOM, 14 },
-	{ 0x11, 0x00, REV_WHITE_ROOM, 14 }, { 0x12, 0x00, REV_WHITE_ROOM, 14 }, { 0x13, 0x00, REV_WHITE_ROOM, 14 },
+// 種類ごとのパラメーター。同じ並びのパラメーターを使う種類（MSB と LSB を 0xMMLL で）を組にする。どの組にも無い種類はパラメーターなし
+struct type_group {
+	const param *params;
+	int count;
+	std::array<u16, 16> types;
+	template <size_t N, size_t M>
+	constexpr type_group(const param (&p)[N], const u16 (&codes)[M]) : params(p), count(int(N)), types{}
+	{
+		static_assert(M <= 16);
+		for (size_t i = 0; i < M; i++)
+			types[i] = codes[i];
+	}
 };
-inline constexpr type_row CHO_TYPES[] = {
-	{ 0x00, 0x00, NO_PARAMS, 0 }, { 0x41, 0x00, CHO_CHORUS, 9 }, { 0x41, 0x01, CHO_CHORUS, 9 }, { 0x41, 0x02, CHO_CHORUS, 9 },
-	{ 0x41, 0x08, CHO_CHORUS, 9 }, { 0x41, 0x03, CHO_CHORUS, 9 }, { 0x41, 0x04, CHO_CHORUS, 9 }, { 0x41, 0x05, CHO_CHORUS, 9 },
-	{ 0x41, 0x06, CHO_CHORUS, 9 }, { 0x41, 0x07, CHO_CHORUS, 9 }, { 0x42, 0x00, CHO_CHORUS, 9 }, { 0x42, 0x01, CHO_CHORUS, 9 },
-	{ 0x42, 0x02, CHO_CHORUS, 9 }, { 0x42, 0x08, CHO_CHORUS, 9 }, { 0x43, 0x00, CHO_FLANGER, 9 }, { 0x43, 0x01, CHO_FLANGER, 9 },
-	{ 0x43, 0x08, CHO_FLANGER, 9 }, { 0x43, 0x07, CHO_FLANGER, 9 }, { 0x44, 0x00, CHO_SYMPHONIC, 7 }, { 0x48, 0x00, CHO_PHASER, 10 },
-	{ 0x57, 0x00, CHO_ENS_DETUNE, 3 },
+inline constexpr type_group REV_GROUPS[] = {
+	{ REV_HALL, { 0x0100, 0x0101, 0x0106, 0x0107, 0x0200, 0x0201, 0x0202, 0x0205, 0x0206, 0x0207, 0x0300, 0x0301, 0x0400, 0x0407 } },
+	{ REV_WHITE_ROOM, { 0x1000, 0x1100, 0x1200, 0x1300 } },
 };
-inline constexpr type_row VAR_TYPES[] = {
-	{ 0x00, 0x00, NO_PARAMS, 0 }, { 0x01, 0x00, VAR_HALL, 11 }, { 0x01, 0x01, VAR_HALL, 11 }, { 0x01, 0x06, VAR_HALL, 11 },
-	{ 0x01, 0x07, VAR_HALL, 11 }, { 0x02, 0x00, VAR_HALL, 11 }, { 0x02, 0x01, VAR_HALL, 11 }, { 0x02, 0x02, VAR_HALL, 11 },
-	{ 0x02, 0x05, VAR_HALL, 11 }, { 0x02, 0x06, VAR_HALL, 11 }, { 0x02, 0x07, VAR_HALL, 11 }, { 0x03, 0x00, VAR_HALL, 11 },
-	{ 0x03, 0x01, VAR_HALL, 11 }, { 0x04, 0x00, VAR_HALL, 11 }, { 0x04, 0x07, VAR_HALL, 11 }, { 0x05, 0x00, VAR_DELAY_LCR, 12 },
-	{ 0x06, 0x00, VAR_DELAY_L_R, 11 }, { 0x07, 0x00, VAR_ECHO, 13 }, { 0x08, 0x00, VAR_CROSSDELAY, 10 }, { 0x09, 0x00, VAR_EARLY_REFLECTION, 11 },
-	{ 0x09, 0x01, VAR_EARLY_REFLECTION, 11 }, { 0x0a, 0x00, VAR_GATE_REV, 11 }, { 0x0b, 0x00, VAR_GATE_REV, 11 }, { 0x10, 0x00, VAR_WHITE_ROOM, 15 },
-	{ 0x11, 0x00, VAR_WHITE_ROOM, 15 }, { 0x12, 0x00, VAR_WHITE_ROOM, 15 }, { 0x13, 0x00, VAR_WHITE_ROOM, 15 }, { 0x14, 0x00, VAR_KARAOKE, 5 },
-	{ 0x14, 0x01, VAR_KARAOKE, 5 }, { 0x14, 0x02, VAR_KARAOKE, 5 }, { 0x15, 0x00, VAR_T_DELAY, 10 }, { 0x15, 0x08, VAR_T_DELAY, 10 },
-	{ 0x16, 0x00, VAR_T_CRS_DLY, 11 }, { 0x41, 0x00, VAR_CHORUS, 13 }, { 0x41, 0x01, VAR_CHORUS, 13 }, { 0x41, 0x02, VAR_CHORUS, 13 },
-	{ 0x41, 0x08, VAR_CHORUS, 13 }, { 0x41, 0x03, VAR_CHORUS, 13 }, { 0x41, 0x04, VAR_CHORUS, 13 }, { 0x41, 0x05, VAR_CHORUS, 13 },
-	{ 0x41, 0x06, VAR_CHORUS, 13 }, { 0x41, 0x07, VAR_CHORUS, 13 }, { 0x42, 0x00, VAR_CHORUS, 13 }, { 0x42, 0x01, VAR_CHORUS, 13 },
-	{ 0x42, 0x02, VAR_CHORUS, 13 }, { 0x42, 0x08, VAR_CHORUS, 13 }, { 0x43, 0x00, VAR_FLANGER, 13 }, { 0x43, 0x01, VAR_FLANGER, 13 },
-	{ 0x43, 0x08, VAR_FLANGER, 13 }, { 0x43, 0x07, VAR_FLANGER, 13 }, { 0x44, 0x00, VAR_SYMPHONIC, 11 }, { 0x45, 0x00, VAR_ROTARY_SP, 10 },
-	{ 0x45, 0x01, VAR_DT_RTRY, 10 }, { 0x45, 0x02, VAR_DT_RTRY, 10 }, { 0x45, 0x03, VAR_AMP_RTRY, 11 }, { 0x46, 0x00, VAR_TREMOLO, 12 },
-	{ 0x47, 0x00, VAR_AUTO_PAN, 11 }, { 0x47, 0x01, VAR_AUTO_PAN_WAVE, 13 }, { 0x48, 0x00, VAR_PHASER, 11 }, { 0x48, 0x08, VAR_PHASER_DEEP, 11 },
-	{ 0x49, 0x00, VAR_DISTORTION, 10 }, { 0x49, 0x01, VAR_CMP_DT, 14 }, { 0x49, 0x08, VAR_DISTORTION, 10 }, { 0x4a, 0x00, VAR_DISTORTION, 10 },
-	{ 0x4a, 0x08, VAR_DISTORTION, 10 }, { 0x4b, 0x00, VAR_AMP_SIM, 6 }, { 0x4b, 0x01, VAR_AMP_SIM_TUBE, 5 }, { 0x4b, 0x08, VAR_AMP_SIM, 6 },
-	{ 0x4c, 0x00, VAR_THREE_BAND_EQ, 8 }, { 0x4d, 0x00, VAR_TWO_BAND_EQ, 4 }, { 0x4e, 0x00, VAR_AUTO_WAH, 10 }, { 0x4e, 0x01, VAR_A_WAH_DT, 14 },
-	{ 0x4e, 0x02, VAR_A_WAH_DT, 14 }, { 0x50, 0x00, VAR_PITCH_CHANGE, 10 }, { 0x50, 0x01, VAR_PITCH_CHANGE, 10 }, { 0x51, 0x00, VAR_HM_ENHNCER, 3 },
-	{ 0x52, 0x00, VAR_TOUCH_WAH, 9 }, { 0x52, 0x08, VAR_TOUCH_WAH_EQ, 14 }, { 0x52, 0x01, VAR_TOUCH_WAH, 9 }, { 0x52, 0x02, VAR_T_WAH_ODRV, 14 },
-	{ 0x53, 0x00, VAR_COMPRESSOR, 5 }, { 0x54, 0x00, VAR_NOISE_GATE, 4 }, { 0x55, 0x00, VAR_VOIC_CANCL, 2 }, { 0x56, 0x00, VAR_TWO_WAY_ROTARY, 10 },
-	{ 0x56, 0x01, VAR_DRIVE_TWO_ROTARY, 13 }, { 0x56, 0x02, VAR_DRIVE_TWO_ROTARY, 13 }, { 0x56, 0x03, VAR_AMP_TWO_ROTARY, 14 }, { 0x57, 0x00, VAR_ENS_DETUNE, 8 },
-	{ 0x58, 0x00, VAR_AMBIENCE, 7 }, { 0x5d, 0x00, VAR_TALK_MOD, 4 }, { 0x5e, 0x00, VAR_LO_FI, 10 }, { 0x5f, 0x00, VAR_DT_DELAY, 10 },
-	{ 0x5f, 0x01, VAR_DT_DELAY, 10 }, { 0x60, 0x00, VAR_CMP_DT_DLY, 12 }, { 0x60, 0x01, VAR_CMP_DT_DLY, 12 }, { 0x61, 0x00, VAR_WAH_DT_DLY, 12 },
-	{ 0x61, 0x01, VAR_WAH_DT_DLY, 12 }, { 0x62, 0x00, VAR_V_DT_HARD, 6 }, { 0x62, 0x01, VAR_V_DT_H_DLY, 11 }, { 0x62, 0x02, VAR_V_DT_HARD, 6 },
-	{ 0x62, 0x03, VAR_V_DT_H_DLY, 11 }, { 0x63, 0x00, VAR_DUAL_ROTARY, 15 }, { 0x63, 0x01, VAR_DUAL_ROTARY, 15 }, { 0x68, 0x00, VAR_V_FLANGER, 16 },
-	{ 0x69, 0x00, VAR_MULTI_COMP, 5 }, { 0x6b, 0x00, VAR_T_FLANGER, 14 }, { 0x6c, 0x00, VAR_T_PHASER, 12 }, { 0x6d, 0x00, VAR_DYNA_FLT, 14 },
-	{ 0x6e, 0x00, VAR_DYNA_FLANG, 14 }, { 0x6f, 0x00, VAR_DYNA_PHASE, 14 }, { 0x70, 0x00, VAR_DYNA_RING, 14 }, { 0x71, 0x00, VAR_RING_MOD, 12 },
-	{ 0x72, 0x00, VAR_SLICE, 14 }, { 0x73, 0x00, VAR_ISOLATOR, 7 }, { 0x74, 0x00, VAR_LOW_RESO, 7 }, { 0x75, 0x00, VAR_D_TURNTBL, 11 },
-	{ 0x76, 0x00, VAR_D_SCRATCH, 11 }, { 0x40, 0x00, NO_PARAMS, 0 },
+inline constexpr type_group CHO_GROUPS[] = {
+	{ CHO_CHORUS, { 0x4100, 0x4101, 0x4102, 0x4108, 0x4103, 0x4104, 0x4105, 0x4106, 0x4107, 0x4200, 0x4201, 0x4202, 0x4208 } },
+	{ CHO_FLANGER, { 0x4300, 0x4301, 0x4308, 0x4307 } },
+	{ CHO_SYMPHONIC, { 0x4400 } },
+	{ CHO_PHASER, { 0x4800 } },
+	{ CHO_ENS_DETUNE, { 0x5700 } },
+};
+inline constexpr type_group VAR_GROUPS[] = {
+	{ VAR_HALL, { 0x0100, 0x0101, 0x0106, 0x0107, 0x0200, 0x0201, 0x0202, 0x0205, 0x0206, 0x0207, 0x0300, 0x0301, 0x0400, 0x0407 } },
+	{ VAR_DELAY_LCR, { 0x0500 } },
+	{ VAR_DELAY_L_R, { 0x0600 } },
+	{ VAR_ECHO, { 0x0700 } },
+	{ VAR_CROSSDELAY, { 0x0800 } },
+	{ VAR_EARLY_REFLECTION, { 0x0900, 0x0901 } },
+	{ VAR_GATE_REV, { 0x0a00, 0x0b00 } },
+	{ VAR_WHITE_ROOM, { 0x1000, 0x1100, 0x1200, 0x1300 } },
+	{ VAR_KARAOKE, { 0x1400, 0x1401, 0x1402 } },
+	{ VAR_T_DELAY, { 0x1500, 0x1508 } },
+	{ VAR_T_CRS_DLY, { 0x1600 } },
+	{ VAR_CHORUS, { 0x4100, 0x4101, 0x4102, 0x4108, 0x4103, 0x4104, 0x4105, 0x4106, 0x4107, 0x4200, 0x4201, 0x4202, 0x4208 } },
+	{ VAR_FLANGER, { 0x4300, 0x4301, 0x4308, 0x4307 } },
+	{ VAR_SYMPHONIC, { 0x4400 } },
+	{ VAR_ROTARY_SP, { 0x4500 } },
+	{ VAR_DT_RTRY, { 0x4501, 0x4502 } },
+	{ VAR_AMP_RTRY, { 0x4503 } },
+	{ VAR_TREMOLO, { 0x4600 } },
+	{ VAR_AUTO_PAN, { 0x4700 } },
+	{ VAR_AUTO_PAN_WAVE, { 0x4701 } },
+	{ VAR_PHASER, { 0x4800 } },
+	{ VAR_PHASER_DEEP, { 0x4808 } },
+	{ VAR_DISTORTION, { 0x4900, 0x4908, 0x4a00, 0x4a08 } },
+	{ VAR_CMP_DT, { 0x4901 } },
+	{ VAR_AMP_SIM, { 0x4b00, 0x4b08 } },
+	{ VAR_AMP_SIM_TUBE, { 0x4b01 } },
+	{ VAR_THREE_BAND_EQ, { 0x4c00 } },
+	{ VAR_TWO_BAND_EQ, { 0x4d00 } },
+	{ VAR_AUTO_WAH, { 0x4e00 } },
+	{ VAR_A_WAH_DT, { 0x4e01, 0x4e02 } },
+	{ VAR_PITCH_CHANGE, { 0x5000, 0x5001 } },
+	{ VAR_HM_ENHNCER, { 0x5100 } },
+	{ VAR_TOUCH_WAH, { 0x5200, 0x5201 } },
+	{ VAR_TOUCH_WAH_EQ, { 0x5208 } },
+	{ VAR_T_WAH_ODRV, { 0x5202 } },
+	{ VAR_COMPRESSOR, { 0x5300 } },
+	{ VAR_NOISE_GATE, { 0x5400 } },
+	{ VAR_VOIC_CANCL, { 0x5500 } },
+	{ VAR_TWO_WAY_ROTARY, { 0x5600 } },
+	{ VAR_DRIVE_TWO_ROTARY, { 0x5601, 0x5602 } },
+	{ VAR_AMP_TWO_ROTARY, { 0x5603 } },
+	{ VAR_ENS_DETUNE, { 0x5700 } },
+	{ VAR_AMBIENCE, { 0x5800 } },
+	{ VAR_TALK_MOD, { 0x5d00 } },
+	{ VAR_LO_FI, { 0x5e00 } },
+	{ VAR_DT_DELAY, { 0x5f00, 0x5f01 } },
+	{ VAR_CMP_DT_DLY, { 0x6000, 0x6001 } },
+	{ VAR_WAH_DT_DLY, { 0x6100, 0x6101 } },
+	{ VAR_V_DT_HARD, { 0x6200, 0x6202 } },
+	{ VAR_V_DT_H_DLY, { 0x6201, 0x6203 } },
+	{ VAR_DUAL_ROTARY, { 0x6300, 0x6301 } },
+	{ VAR_V_FLANGER, { 0x6800 } },
+	{ VAR_MULTI_COMP, { 0x6900 } },
+	{ VAR_T_FLANGER, { 0x6b00 } },
+	{ VAR_T_PHASER, { 0x6c00 } },
+	{ VAR_DYNA_FLT, { 0x6d00 } },
+	{ VAR_DYNA_FLANG, { 0x6e00 } },
+	{ VAR_DYNA_PHASE, { 0x6f00 } },
+	{ VAR_DYNA_RING, { 0x7000 } },
+	{ VAR_RING_MOD, { 0x7100 } },
+	{ VAR_SLICE, { 0x7200 } },
+	{ VAR_ISOLATOR, { 0x7300 } },
+	{ VAR_LOW_RESO, { 0x7400 } },
+	{ VAR_D_TURNTBL, { 0x7500 } },
+	{ VAR_D_SCRATCH, { 0x7600 } },
 };
 
 inline constexpr int AD_BANK_COUNT[] = { 13, 13, 13, 5, 16, 9, 13, 9 };
@@ -554,13 +597,14 @@ inline ::xg::rom_text ad_preset_name(int bank, int preset) { return { ad_preset_
 // 種類を表の並びで引く。無い種類はパラメーターなし
 inline type_table find(table_id table, int type)
 {
-	const auto look_up = [&](const auto &rows) -> type_table {
-		for (const type_row &r : rows)
-			if ((r.msb << 7 | r.lsb) == type)
-				return { type, r.params, r.count };
+	const auto look_up = [type](const auto &groups) -> type_table {
+		for (const type_group &g : groups)
+			for (u16 code : g.types)
+				if (code && ((code >> 8) << 7 | (code & 0xff)) == type)
+					return { type, g.params, g.count };
 		return { type, NO_PARAMS, 0 };
 	};
-	return table == table_reverb ? look_up(REV_TYPES) : table == table_chorus ? look_up(CHO_TYPES) : look_up(VAR_TYPES);
+	return table == table_reverb ? look_up(REV_GROUPS) : table == table_chorus ? look_up(CHO_GROUPS) : look_up(VAR_GROUPS);
 }
 
 // パラメーターの受け付ける範囲。画面の表と違う種類だけ

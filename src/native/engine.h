@@ -863,8 +863,9 @@ public:
 	{
 		std::vector<u8> out;
 		auto put = [&out](const void *p, size_t n) {
-			const u8 *b = static_cast<const u8 *>(p);
-			out.insert(out.end(), b, b + n);
+			const size_t at = out.size();
+			out.resize(at + n);
+			std::memcpy(out.data() + at, p, n);
 		};
 		put(STATE_MAGIC, sizeof(STATE_MAGIC));
 		put(&m_state, sizeof(m_state));

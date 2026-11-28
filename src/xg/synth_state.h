@@ -8,7 +8,7 @@
 #include <array>
 #include <cstddef>
 
-#include "xg/model.h"
+#include "compat/types.h"
 
 namespace xg {
 namespace settings {

@@ -7,16 +7,6 @@ Software Foundation, either version 3 of the License, or (at your option)
 any later version. See LICENSE for the full text.
 
 --------------------------------------------------------------------------
-S-MU2000
---------------------------------------------------------------------------
-
-TX2000W is based on S-MU2000 (https://github.com/tarboh/S-MU2000).
-Portions taken from it keep their original licence:
-
-  Copyright (c) 2026, tarboh and the S-MU2000 contributors
-  BSD 3-Clause License (same terms as the MAME text below).
-
---------------------------------------------------------------------------
 Third-party components (git submodules, not part of this source tree)
 --------------------------------------------------------------------------
 

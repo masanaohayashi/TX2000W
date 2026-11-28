@@ -1,27 +1,29 @@
 // license:BSD-3-Clause
-// 短い整数の型の名前
+// 幅の決まった整数の短い名前。音源のヘッダーはどれもここから入るので、よく使う標準ヘッダーもここで読む
 
-#ifndef S_MU2000_COMPAT_TYPES_H
-#define S_MU2000_COMPAT_TYPES_H
+#pragma once
 
-#include <algorithm>
-#include <array>
-#include <cmath>
 #include <cstdint>
-#include <cstdio>
-#include <cstring>
-#include <functional>
-#include <memory>
-#include <string>
-#include <vector>
+#include <type_traits>
 
-using u8  = std::uint8_t;
-using u16 = std::uint16_t;
-using u32 = std::uint32_t;
-using u64 = std::uint64_t;
-using s8  = std::int8_t;
+// 符号付きを決めてから、同じ幅の符号なし
+using s8 = std::int8_t;
 using s16 = std::int16_t;
 using s32 = std::int32_t;
 using s64 = std::int64_t;
+using u8 = std::make_unsigned_t<s8>;
+using u16 = std::make_unsigned_t<s16>;
+using u32 = std::make_unsigned_t<s32>;
+using u64 = std::make_unsigned_t<s64>;
+static_assert(sizeof(u8) == 1 && sizeof(u16) == 2 && sizeof(u32) == 4 && sizeof(u64) == 8);
 
-#endif // S_MU2000_COMPAT_TYPES_H
+#include <cstddef>
+#include <vector>
+#include <array>
+#include <string>
+#include <memory>
+#include <functional>
+#include <algorithm>
+#include <cstring>
+#include <cmath>
+#include <cstdio>
