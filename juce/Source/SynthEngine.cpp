@@ -41,7 +41,7 @@ juce::File romDirectory()
     if (shared.getChildFile ("mu2000_flash.bin").existsAsFile()) return shared;
    #else
     // Windows: %APPDATA%/STUDIO-R/TX2000W/roms
-    const auto configured = juce::File (juce::String::fromUTF8 (smu2000::config_dir().c_str())).getChildFile ("roms");
+    const auto configured = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("STUDIO-R/TX2000W/roms");
     if (configured.getChildFile ("mu2000_flash.bin").existsAsFile()) return configured;
    #endif
     // Development fallback. No proprietary ROM is embedded in the plug-in.

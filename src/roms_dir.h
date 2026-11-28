@@ -1,149 +1,59 @@
 // license:BSD-3-Clause
-
-#ifndef S_MU2000_ROMS_DIR_H
-#define S_MU2000_ROMS_DIR_H
+// ROM のフォルダーに置くファイルの名前と、フォルダーへ写す手段（プラグイン、AU、AUv3 の入れ物のアプリが使う）
 
 #pragma once
 
-#include "compat/paths.h"
-
-#include <filesystem>
+#include <array>
 #include <string>
-#include <system_error>
 #include <vector>
+#include <filesystem>
+#include <system_error>
 
 namespace smu2000 {
 
-// Not at global scope: this header goes into the plug-in, the AU and the AUv3
-// container app alike, and a bare alias there would land in all of them
 namespace fs = std::filesystem;
 
-// The four 8MB wave ROMs, in load_wave()'s order. mu2000::WAVE_ROM_NAMES is
-// defined from these, so the names live here only
-inline constexpr const char *const kWaveRomNames[4] = {
-	"xv364a0.ic49", "xv365a0.ic50", "xw848a0.ic53", "xw849a0.ic54"
-};
+// 波形 ROM 4 枚。エンジンの load() に渡す順
+inline constexpr std::array<const char *, 4> kWaveRomNames{ "xv364a0.ic49", "xv365a0.ic50", "xw848a0.ic53", "xw849a0.ic54" };
 
-// The sizes the loader insists on (read_file() in src/mu2000.cpp)
-inline constexpr unsigned long long kProgramRomBytes = 0x400000;   // 4MB
-inline constexpr unsigned long long kWaveRomBytes    = 0x800000;   // 8MB each
-
-// A path is a path, never a string with a separator in it. Everything here
-// takes and returns fs::path; std::string appears only for human-readable
-// reasons (the `why`, log lines, window text). Callers convert once at the
-// boundary -- from NSURL, from config_dir() -- and never spell a separator.
+// 鳴らすのに要るもの: プログラム ROM と、dump/ の下の波形 ROM
 inline std::vector<fs::path> roms_required()
 {
-	std::vector<fs::path> out{ fs::path("mu2000_flash.bin") };
-	for (const char *name : kWaveRomNames)
-		out.push_back(fs::path("dump") / name);
-	return out;
+	std::vector<fs::path> files{ "mu2000_flash.bin" };
+	for (const char *wave : kWaveRomNames)
+		files.push_back(fs::path("dump") / wave);
+	return files;
 }
 
-// The files that are wanted but not needed.
+// あればよいもの: 液晶の文字の ROM（standin/ の下でもよい）
 inline std::vector<fs::path> roms_optional()
 {
-	return { fs::path("hd44780u_b04.bin"),
-	         fs::path("standin") / "hd44780u_b04.bin" };
-}
-
-// What is missing, in the order of roms_required(). Empty means the directory
-// can play. Paths come back relative, so a message can be shown next to the
-// directory it is about.
-//
-// The checks use error codes, never throwing: a missing file, a wrong size
-// and an unreadable directory all just mean "not here".
-inline std::vector<fs::path> roms_missing(const fs::path &dir)
-{
-	std::vector<fs::path> out;
-	if (dir.empty())
-		return out;
-	for (const fs::path &rel : roms_required()) {
-		const bool wave = (rel.parent_path() == fs::path("dump"));
-		const unsigned long long want = wave ? kWaveRomBytes : kProgramRomBytes;
-		const fs::path path = dir / rel;
-		std::error_code ec;
-		const bool whole = fs::is_regular_file(path, ec) && !ec &&
-		                   fs::file_size(path, ec) == want && !ec;
-		if (!whole)
-			out.push_back(rel);
-	}
-	return out;
-}
-
-// True when the directory holds a whole set. This is the test the ROM search
-// uses: a half-finished directory must not shadow a complete one
-inline bool has_roms(const fs::path &dir)
-{
-	return !dir.empty() && roms_missing(dir).empty();
+	return { "hd44780u_b04.bin", fs::path("standin") / "hd44780u_b04.bin" };
 }
 
 namespace detail {
 
-// One file, through a temporary name. The rename is atomic, so a copy cut
-// short leaves no half-written image that a later size check could mistake
-// for a whole one. Paths in, paths throughout; the only string here is the
-// human-readable reason, built once at the point of failure.
+// 1 つ写す。仮の名前へ書いてから名前を替えるので、途中で止まっても半端なファイルは残らない。しくじれば理由を why に入れて false
 inline bool copy_file(const fs::path &from, const fs::path &to, std::string &why)
 {
-	std::error_code ec;
-	fs::path tmp = to;
-	tmp += ".tmp";
-
-	fs::create_directories(to.parent_path(), ec);
-	if (ec) {
-		why = "cannot make a directory for " + to.string() + ": " + ec.message();
+	std::error_code error;
+	fs::path partial = to;
+	partial += ".tmp";
+	const auto failed = [&](const std::string &what) {
+		why = what + ": " + error.message();
+		std::error_code ignored;
+		fs::remove(partial, ignored);
 		return false;
-	}
-	fs::copy_file(from, tmp, fs::copy_options::overwrite_existing, ec);
-	if (ec) {
-		const std::string what = ec.message();
-		fs::remove(tmp, ec);
-		why = "cannot copy " + from.string() + " to " + to.string() + ": " + what;
-		return false;
-	}
-	// Replaces the destination atomically: a reader never sees a half-written
-	// file, failed or not.
-	fs::rename(tmp, to, ec);
-	if (ec) {
-		const std::string what = ec.message();
-		fs::remove(tmp, ec);
-		why = "cannot copy " + from.string() + " to " + to.string() + ": " + what;
-		return false;
-	}
+	};
+	if (fs::create_directories(to.parent_path(), error); error)
+		return failed("cannot make a directory for " + to.string());
+	if (fs::copy_file(from, partial, fs::copy_options::overwrite_existing, error); error)
+		return failed("cannot copy " + from.string() + " to " + to.string());
+	if (fs::rename(partial, to, error); error)
+		return failed("cannot copy " + from.string() + " to " + to.string());
 	return true;
 }
 
 } // namespace detail
 
-// Copies the images the engine opens out of one ROM directory into another,
-// making the destination as it goes.
-//
-// A dump folder usually holds more than this needs (bank images, patches, the
-// updater), so only the files the loader reads are taken: 36MB rather than a
-// whole tree. Returns false with a reason in `why` when a required file cannot
-// be read or written; the optional ones are copied when they are there and
-// skipped when they are not, which is what the engine makes of them anyway
-inline bool install_roms(const fs::path &from, const fs::path &to, std::string &why)
-{
-	if (!has_roms(from)) {
-		why = "not a ROM directory: " + from.string();
-		return false;
-	}
-	std::error_code ec;
-	fs::create_directories(to, ec);
-	if (ec) {
-		why = "cannot make " + to.string() + ": " + ec.message();
-		return false;
-	}
-	for (const fs::path &rel : roms_required())
-		if (!detail::copy_file(from / rel, to / rel, why))
-			return false;
-	for (const fs::path &rel : roms_optional())
-		detail::copy_file(from / rel, to / rel, why);   // best effort
-	return true;
-}
-
 } // namespace smu2000
-
-#endif // S_MU2000_ROMS_DIR_H
